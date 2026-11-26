@@ -1,0 +1,553 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plotter A3 Coordenadas</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: mesa de desenho. A folha A3 ocupa a maior parte; à direita, o painel de saída (embaixo no celular). */
+:root {
+  --bg: #eef0ef;
+  --surface: #ffffff;
+  --fg: #1d2423;
+  --muted: #5d6967;
+  --line: #d3d9d7;
+  --paper: #fbfbf8;
+  --grid: #dfe6e4;
+  --grid-major: #c3cecb;
+  --ink: #1b2330;
+  --axis: #c8462f;
+  --travel: #2f6fb3;
+  --accent: #1f6b5c;
+  --accent-fg: #ffffff;
+  --warn: #b5541c;
+  --font-ui: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #151a19; --surface: #1d2423; --fg: #e4ebe9; --muted: #98a6a3; --line: #33403e;
+    --paper: #e9ebe6; --grid: #d6dcd8; --grid-major: #b8c3bf; --ink: #1b2330; --axis: #c8462f;
+    --travel: #2f6fb3; --accent: #4fb39c; --accent-fg: #0f1716; --warn: #e48a52; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #151a19; --surface: #1d2423; --fg: #e4ebe9; --muted: #98a6a3; --line: #33403e;
+  --paper: #e9ebe6; --grid: #d6dcd8; --grid-major: #b8c3bf; --ink: #1b2330; --axis: #c8462f;
+  --travel: #2f6fb3; --accent: #4fb39c; --accent-fg: #0f1716; --warn: #e48a52; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  background: var(--bg); color: var(--fg); font-family: var(--font-ui); font-size: 14px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 16px;
+}
+header { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-bottom: 12px; }
+h1 { font-size: 20px; font-weight: 600; margin: 0; text-wrap: balance; }
+header p { margin: 0; color: var(--muted); }
+.app { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+@media (max-width: 900px) { .app { grid-template-columns: minmax(0, 1fr); } }
+.sheet-wrap { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+button, select {
+  font: inherit; font-size: 13px; border: 1px solid var(--line); background: var(--surface); color: var(--fg);
+  padding: 7px 12px; border-radius: 6px; cursor: pointer;
+}
+button:hover { border-color: var(--muted); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-fg); border-color: var(--accent); font-weight: 500; }
+button:disabled { opacity: .5; cursor: default; }
+.canvas-box { position: relative; width: 100%; aspect-ratio: 420 / 297; max-width: 100%; }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: crosshair; border-radius: 2px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 14px rgba(0,0,0,.08); }
+.readout { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px; color: var(--muted);
+  font-family: var(--font-data); font-size: 12px; font-variant-numeric: tabular-nums; }
+.robot-hint { text-align: center; color: var(--muted); font-size: 12px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 14px;
+  display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.panel h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.stats { display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; margin: 0; }
+.stats dt { color: var(--muted); }
+.stats dd { margin: 0; text-align: right; font-family: var(--font-data); font-variant-numeric: tabular-nums; }
+.field { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; }
+.field label { color: var(--muted); }
+.field output { font-family: var(--font-data); font-size: 12px; }
+.field input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--accent); }
+.field input[type=number] { width: 72px; font: inherit; font-family: var(--font-data); font-size: 13px; padding: 4px 6px;
+  border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); text-align: right; }
+.tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.tabs button { padding: 4px 10px; font-size: 12px; }
+.tabs button[aria-selected="true"] { background: var(--fg); color: var(--surface); border-color: var(--fg); }
+textarea { width: 100%; height: 220px; resize: vertical; font-family: var(--font-data); font-size: 11.5px; line-height: 1.45;
+  background: var(--bg); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; white-space: pre; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; }
+.note { color: var(--muted); font-size: 12px; margin: 0; line-height: 1.45; }
+.status { font-size: 12px; min-height: 1.2em; margin: 0; color: var(--accent); }
+.warn { color: var(--warn); }
+.badge { display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 99px; background: var(--bg); color: var(--muted); border: 1px solid var(--line); }
+code { font-family: var(--font-data); font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Plotter A3: desenho para coordenadas</h1>
+  <p>Desenhe na folha. A saída é a sequência de pontos que a caneta deve seguir.</p>
+</header>
+
+<div class="app">
+  <section class="sheet-wrap">
+    <div class="toolbar">
+      <button id="btnUndo" type="button">Desfazer traço</button>
+      <button id="btnClear" type="button">Limpar folha</button>
+      <button id="btnExample" type="button">Exemplo (casa)</button>
+      <button id="btnPlay" type="button" class="primary">Simular percurso</button>
+      <span id="exampleBadge" class="badge" hidden>desenho de exemplo</span>
+      <span id="sync" class="badge" title="O desenho vai sozinho para a simulação a cada traço">simulação: …</span>
+    </div>
+    <div class="canvas-box"><canvas id="sheet" aria-label="Folha A3 para desenhar"></canvas></div>
+    <div class="readout">
+      <span id="cursor">cursor: fora da folha</span>
+      <span>origem no centro · +y à esquerda · x para longe do robô</span>
+    </div>
+    <div class="robot-hint">▼ robô (eixo do ombro a 130 mm da borda de baixo da folha)</div>
+  </section>
+
+  <aside class="panel">
+    <div>
+      <h2>Resumo</h2>
+      <dl class="stats">
+        <dt>Traços</dt><dd id="stTracos">0</dd>
+        <dt>Vértices</dt><dd id="stVertices">0</dd>
+        <dt>Pontos na saída</dt><dd id="stPontos">0</dd>
+        <dt>Comprimento riscado</dt><dd id="stRisco">0 mm</dd>
+        <dt>Deslocamento no ar</dt><dd id="stAr">0 mm</dd>
+        <dt>Tempo estimado</dt><dd id="stTempo">0 s</dd>
+      </dl>
+      <p id="stAlcance" class="note" hidden></p>
+    </div>
+
+    <div class="field">
+      <label for="tol">Simplificar (tolerância)</label><output id="tolOut">0,3 mm</output>
+      <input id="tol" type="range" min="0" max="2" step="0.1" value="0.3">
+    </div>
+    <p class="note">Primeiro o desenho vira vértices: tira os pontos que ficam numa linha reta, sem desviar mais que a tolerância. 0 mantém um vértice a cada 1 mm.</p>
+
+    <div class="field">
+      <label for="nInt">Pontos entre dois vértices</label>
+      <input id="nInt" type="number" min="0" max="100" step="1" value="10" inputmode="numeric">
+    </div>
+    <p class="note">Discretização: entre cada par de vértices entram N pontos igualmente espaçados na reta (N = 10 divide cada trecho em 11 partes). Na folha, vértices em preto e pontos intermediários em azul.</p>
+
+    <div>
+      <h2>Saída</h2>
+      <div class="tabs" role="tablist">
+        <button type="button" role="tab" data-fmt="csv" aria-selected="true">CSV</button>
+        <button type="button" role="tab" data-fmt="json" aria-selected="false">JSON</button>
+        <button type="button" role="tab" data-fmt="py" aria-selected="false">Python</button>
+      </div>
+    </div>
+    <textarea id="out" readonly spellcheck="false" aria-label="Coordenadas"></textarea>
+    <div class="row">
+      <button id="btnCopy" type="button" class="primary">Copiar</button>
+      <button id="btnDownload" type="button">Baixar arquivo</button>
+    </div>
+    <p id="status" class="status" role="status"></p>
+    <p class="note">Cada linha: <code>traco, x_mm, y_mm, caneta, x_robo_mm, y_robo_mm</code>. Caneta 0 = ir até o ponto com a caneta levantada (início de cada traço); 1 = ir riscando. Vértices e pontos intermediários saem juntos, na ordem do percurso. <code>x_robo = x + 278,5</code> e <code>y_robo = y</code> (medidos do eixo do ombro).</p>
+  </aside>
+</div>
+
+<script>
+(function () {
+  // ---------- Parâmetros (mm) ----------
+  const FOLHA_Y = 420;          // lado horizontal da A3 (eixo y)
+  const FOLHA_X = 297;          // lado vertical da A3 (eixo x)
+  const HY = FOLHA_Y / 2, HX = FOLHA_X / 2;
+  const CENTRO_X = 278.5;       // centro da folha a partir do ombro (130 + 148,5)
+  const L1 = 300, L2 = 200;     // elos do braço, para conferir o alcance
+  const PASSO = 1.0;            // distância mínima entre pontos gravados
+  const V_RISCO = 30, V_AR = 60, T_SERVO = 0.25;  // mm/s, mm/s, s (mesmos da simulação MATLAB)
+
+  const canvas = document.getElementById('sheet');
+  const ctx = canvas.getContext('2d');
+  let tracos = [];              // cada traço: array de [x, y] em mm
+  let atual = null;             // traço sendo desenhado
+  let exemplo = false;
+  let fmt = 'csv';
+  let anim = null;              // {t0, seq, ...}
+
+  // ---------- Conversão tela <-> folha ----------
+  // tela: u para a direita, v para baixo (px). Folha: y = +HY na esquerda, x = +HX em cima.
+  function escala() { return canvas.clientWidth / FOLHA_Y; }
+  function telaParaFolha(u, v) {
+    const s = escala();
+    return [HX - v / s, HY - u / s];
+  }
+  function folhaParaTela(x, y) {
+    const s = escala();
+    return [(HY - y) * s, (HX - x) * s];
+  }
+  const r1 = n => Math.round(n * 10) / 10;
+  const clamp = (n, a, b) => Math.min(b, Math.max(a, n));
+
+  // ---------- Desenho da folha ----------
+  function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+  function redimensiona() {
+    const dpr = window.devicePixelRatio || 1;
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    desenha();
+  }
+
+  function linha(p, q) { ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+
+  function desenhaFolha() {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    ctx.fillStyle = cssVar('--paper'); ctx.fillRect(0, 0, W, H);
+    // grade: 10 mm fina, 50 mm média
+    for (let y = -200; y <= 200; y += 10) {
+      ctx.strokeStyle = y % 50 === 0 ? cssVar('--grid-major') : cssVar('--grid');
+      ctx.lineWidth = 1;
+      linha(folhaParaTela(HX, y), folhaParaTela(-HX, y));
+    }
+    for (let x = -140; x <= 140; x += 10) {
+      ctx.strokeStyle = x % 50 === 0 ? cssVar('--grid-major') : cssVar('--grid');
+      linha(folhaParaTela(x, HY), folhaParaTela(x, -HY));
+    }
+    // eixos: y = 0 divide a A3 em duas A4
+    ctx.strokeStyle = cssVar('--axis'); ctx.lineWidth = 1.5; ctx.setLineDash([8, 6]);
+    linha(folhaParaTela(HX, 0), folhaParaTela(-HX, 0));
+    ctx.setLineDash([2, 4]); ctx.lineWidth = 1;
+    linha(folhaParaTela(0, HY), folhaParaTela(0, -HY));
+    ctx.setLineDash([]);
+    // setas dos eixos a partir da origem
+    const o = folhaParaTela(0, 0), s = escala();
+    seta(o, folhaParaTela(30, 0), '+x');
+    seta(o, folhaParaTela(0, 30), '+y');
+    ctx.fillStyle = cssVar('--axis'); ctx.beginPath(); ctx.arc(o[0], o[1], 3, 0, 2 * Math.PI); ctx.fill();
+    // rótulos
+    const fs = Math.max(10, 11 * s / 1.6);
+    ctx.font = `500 ${Math.min(fs, 13)}px ${cssVar('--font-data')}`;
+    ctx.fillStyle = '#7b8784'; ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    ctx.fillText('A4 esquerda · y > 0', W * 0.25, 8);
+    ctx.fillText('A4 direita · y < 0', W * 0.75, 8);
+    ctx.textBaseline = 'bottom'; ctx.textAlign = 'left';
+    ctx.fillText('+210', 6, H - 6);
+    ctx.textAlign = 'right'; ctx.fillText('−210', W - 6, H - 6);
+    ctx.textAlign = 'center'; ctx.fillText('x = −148,5', W / 2, H - 6);
+    ctx.textBaseline = 'top'; ctx.fillText('x = +148,5', W / 2, 24);
+  }
+
+  function seta(a, b, rot) {
+    ctx.strokeStyle = cssVar('--axis'); ctx.fillStyle = cssVar('--axis'); ctx.lineWidth = 2;
+    linha(a, b);
+    const ang = Math.atan2(b[1] - a[1], b[0] - a[0]), k = 7;
+    ctx.beginPath(); ctx.moveTo(b[0], b[1]);
+    ctx.lineTo(b[0] - k * Math.cos(ang - 0.4), b[1] - k * Math.sin(ang - 0.4));
+    ctx.lineTo(b[0] - k * Math.cos(ang + 0.4), b[1] - k * Math.sin(ang + 0.4));
+    ctx.closePath(); ctx.fill();
+    ctx.font = `600 12px ${cssVar('--font-data')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(rot, b[0] + 14 * Math.cos(ang), b[1] + 14 * Math.sin(ang));
+  }
+
+  function desenhaTraco(pts, cor, larg) {
+    if (!pts.length) return;
+    ctx.strokeStyle = cor; ctx.fillStyle = cor; ctx.lineWidth = larg; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    if (pts.length === 1) {
+      const p = folhaParaTela(pts[0][0], pts[0][1]);
+      ctx.beginPath(); ctx.arc(p[0], p[1], larg, 0, 2 * Math.PI); ctx.fill(); return;
+    }
+    ctx.beginPath();
+    pts.forEach((q, i) => { const p = folhaParaTela(q[0], q[1]); i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]); });
+    ctx.stroke();
+  }
+
+  function desenha(ateIndice) {
+    desenhaFolha();
+    const simp = tracosSimplificados();
+    const ink = cssVar('--ink'), trav = cssVar('--travel');
+    // deslocamentos no ar (pontilhado azul) e ordem dos traços
+    ctx.setLineDash([4, 5]); ctx.strokeStyle = trav; ctx.lineWidth = 1.2;
+    for (let k = 1; k < simp.length; k++) {
+      const a = simp[k - 1][simp[k - 1].length - 1], b = simp[k][0];
+      linha(folhaParaTela(a[0], a[1]), folhaParaTela(b[0], b[1]));
+    }
+    ctx.setLineDash([]);
+    if (ateIndice === undefined) {
+      simp.forEach(t => desenhaTraco(t, ink, 2));
+    } else {
+      // animação: traços completos em cinza claro, percurso feito em tinta
+      simp.forEach(t => desenhaTraco(t, 'rgba(27,35,48,.18)', 2));
+      desenhaAnimacao(ateIndice);
+    }
+    if (atual) desenhaTraco(atual, ink, 2);
+    // pontos discretizados: intermediários em azul, vértices em preto
+    if (ateIndice === undefined && !atual) {
+      const sq = sequencia(), s = escala();
+      const ri = Math.max(2, Math.min(3, s * 1.0));
+      sq.forEach(q => {
+        const p = folhaParaTela(q[1], q[2]);
+        ctx.fillStyle = q[6] ? ink : trav;
+        ctx.beginPath(); ctx.arc(p[0], p[1], q[6] ? ri + 1.2 : ri, 0, 2 * Math.PI); ctx.fill();
+      });
+    }
+    // números de ordem no início de cada traço
+    ctx.font = `600 11px ${cssVar('--font-data')}`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    simp.forEach((t, k) => {
+      const p = folhaParaTela(t[0][0], t[0][1]);
+      ctx.fillStyle = trav; ctx.beginPath(); ctx.arc(p[0], p[1], 8, 0, 2 * Math.PI); ctx.fill();
+      ctx.fillStyle = '#ffffff'; ctx.fillText(String(k + 1), p[0], p[1] + 0.5);
+    });
+  }
+
+  // ---------- Simplificação (Ramer-Douglas-Peucker) ----------
+  function rdp(pts, tol) {
+    if (tol <= 0 || pts.length < 3) return pts.slice();
+    const manter = new Uint8Array(pts.length); manter[0] = manter[pts.length - 1] = 1;
+    const pilha = [[0, pts.length - 1]];
+    while (pilha.length) {
+      const [i, j] = pilha.pop();
+      const [ax, ay] = pts[i], [bx, by] = pts[j];
+      const dx = bx - ax, dy = by - ay, L = Math.hypot(dx, dy);
+      let dmax = 0, imax = -1;
+      for (let k = i + 1; k < j; k++) {
+        const d = L < 1e-9 ? Math.hypot(pts[k][0] - ax, pts[k][1] - ay)
+                           : Math.abs(dy * (pts[k][0] - ax) - dx * (pts[k][1] - ay)) / L;
+        if (d > dmax) { dmax = d; imax = k; }
+      }
+      if (dmax > tol) { manter[imax] = 1; pilha.push([i, imax], [imax, j]); }
+    }
+    return pts.filter((_, k) => manter[k]);
+  }
+  function tolerancia() { return parseFloat(document.getElementById('tol').value); }
+  function tracosSimplificados() { const t = tolerancia(); return tracos.map(p => rdp(p, t)); }
+
+  // ---------- Sequência de pontos ----------
+  // Linha: [traco, x, y, caneta, x_robo, y_robo, vertice(1) ou intermediário(0)]
+  function nIntermediarios() {
+    const n = Math.round(parseFloat(document.getElementById('nInt').value));
+    return Number.isFinite(n) ? clamp(n, 0, 100) : 0;
+  }
+  const r2 = n => Math.round(n * 100) / 100;
+  function sequencia() {
+    const seq = [], N = nIntermediarios();
+    const add = (k, p, caneta, vert) => seq.push([k, r2(p[0]), r2(p[1]), caneta, r2(p[0] + CENTRO_X), r2(p[1]), vert]);
+    tracosSimplificados().forEach((t, i) => {
+      const k = i + 1;
+      if (t.length === 1) { add(k, t[0], 0, 1); add(k, t[0], 1, 1); return; }   // ponto isolado: desce e sobe no lugar
+      add(k, t[0], 0, 1);
+      for (let j = 1; j < t.length; j++) {
+        const a = t[j - 1], b = t[j];
+        for (let m = 1; m <= N; m++) {             // discretização: N pontos igualmente espaçados entre a e b
+          const f = m / (N + 1);
+          add(k, [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f], 1, 0);
+        }
+        add(k, b, 1, 1);
+      }
+    });
+    return seq;
+  }
+
+  function texto(seq) {
+    if (fmt === 'json') {
+      return '[\n' + seq.map(s => `  {"traco": ${s[0]}, "x": ${s[1]}, "y": ${s[2]}, "caneta": ${s[3]}, "x_robo": ${s[4]}, "y_robo": ${s[5]}}`).join(',\n') + '\n]\n';
+    }
+    if (fmt === 'py') {
+      return '# (x_mm, y_mm, caneta) na folha: origem no centro, +y à esquerda, x para longe do robô\n' +
+             '# caneta 0 = ir levantada até o ponto, 1 = ir riscando\npontos = [\n' +
+             seq.map(s => `    (${s[1].toFixed(2)}, ${s[2].toFixed(2)}, ${s[3]}),`).join('\n') + '\n]\n';
+    }
+    return csv(seq);
+  }
+  function csv(seq) {
+    return 'traco,x_mm,y_mm,caneta,x_robo_mm,y_robo_mm\n' +
+           seq.map(s => `${s[0]},${s[1].toFixed(2)},${s[2].toFixed(2)},${s[3]},${s[4].toFixed(2)},${s[5].toFixed(2)}`).join('\n') + '\n';
+  }
+
+  // ---------- Envio automático para a simulação ----------
+  // Aberto pelo servidor.py (http://localhost), cada mudança grava ../desenho/coordenadas.csv,
+  // que a simulação MATLAB lê na forma "Desenho da tela". Aberto como arquivo, só avisa.
+  const SERVIDOR = location.protocol.startsWith('http');
+  let envioTimer = null;
+  function sync(texto, ok) {
+    const b = document.getElementById('sync');
+    b.textContent = texto; b.style.color = ok ? 'var(--accent)' : 'var(--warn)';
+  }
+  function agendaEnvio(seq) {
+    if (!SERVIDOR) { sync('simulação: abra pelo servidor.py para enviar sozinho', false); return; }
+    clearTimeout(envioTimer);
+    envioTimer = setTimeout(() => {
+      fetch('/api/desenho', { method: 'POST', headers: { 'Content-Type': 'text/csv' }, body: csv(seq) })
+        .then(r => r.json())
+        .then(d => {
+          if (!d.ok) throw new Error(d.erro);
+          sync('simulação: enviado ' + new Date().toLocaleTimeString('pt-BR'), true);
+        })
+        .catch(() => sync('simulação: servidor desligado (rode o servidor.py)', false));
+    }, 300);
+  }
+
+  function comprimento(pts) { let L = 0; for (let i = 1; i < pts.length; i++) L += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); return L; }
+
+  function atualiza() {
+    const seq = sequencia(), simp = tracosSimplificados();
+    document.getElementById('out').value = seq.length ? texto(seq) : '';
+    const risco = simp.reduce((a, t) => a + comprimento(t), 0);
+    let ar = 0;
+    for (let k = 1; k < simp.length; k++) ar += comprimento([simp[k - 1][simp[k - 1].length - 1], simp[k][0]]);
+    const tempo = risco / V_RISCO + ar / V_AR + simp.length * 2 * T_SERVO;
+    document.getElementById('stTracos').textContent = simp.length;
+    document.getElementById('stPontos').textContent = seq.length;
+    document.getElementById('stVertices').textContent = seq.filter(q => q[6]).length;
+    document.getElementById('stRisco').textContent = Math.round(risco) + ' mm';
+    document.getElementById('stAr').textContent = Math.round(ar) + ' mm';
+    document.getElementById('stTempo').textContent = tempo < 60 ? tempo.toFixed(0) + ' s' : (tempo / 60).toFixed(1).replace('.', ',') + ' min';
+    const fora = seq.filter(s => { const r = Math.hypot(s[4], s[5]); return r > L1 + L2 || r < Math.abs(L1 - L2); }).length;
+    const al = document.getElementById('stAlcance');
+    al.hidden = !fora; al.className = 'note warn';
+    al.textContent = fora ? `${fora} pontos fora do alcance do braço (10 a 50 cm do ombro).` : '';
+    document.getElementById('exampleBadge').hidden = !exemplo;
+    document.getElementById('btnUndo').disabled = !tracos.length;
+    try { localStorage.setItem('plotter-a3-tracos', JSON.stringify(tracos)); } catch (e) {}
+    agendaEnvio(seq);
+    desenha();
+  }
+
+  // ---------- Mouse / toque / caneta ----------
+  function pontoEvento(ev) {
+    const r = canvas.getBoundingClientRect();
+    const [x, y] = telaParaFolha(ev.clientX - r.left, ev.clientY - r.top);
+    return { dentro: Math.abs(x) <= HX && Math.abs(y) <= HY, p: [r1(clamp(x, -HX, HX)), r1(clamp(y, -HY, HY))] };
+  }
+  canvas.addEventListener('pointerdown', ev => {
+    const { dentro, p } = pontoEvento(ev);
+    if (!dentro) return;
+    pararAnimacao();
+    if (exemplo) { tracos = []; exemplo = false; }
+    canvas.setPointerCapture(ev.pointerId);
+    atual = [p]; desenha();
+  });
+  canvas.addEventListener('pointermove', ev => {
+    const { dentro, p } = pontoEvento(ev);
+    document.getElementById('cursor').textContent = dentro
+      ? `cursor: x = ${p[0].toFixed(1)}  y = ${p[1].toFixed(1)} mm` : 'cursor: fora da folha';
+    if (!atual) return;
+    const ult = atual[atual.length - 1];
+    if (Math.hypot(p[0] - ult[0], p[1] - ult[1]) < PASSO) return;   // fora da folha o ponto fica na borda
+    atual.push(p); desenha();
+  });
+  function fimTraco() { if (!atual) return; tracos.push(atual); atual = null; atualiza(); }
+  canvas.addEventListener('pointerup', fimTraco);
+  canvas.addEventListener('pointercancel', fimTraco);
+  canvas.addEventListener('pointerleave', () => { if (!atual) document.getElementById('cursor').textContent = 'cursor: fora da folha'; });
+
+  // ---------- Simulação do percurso ----------
+  function pararAnimacao() { if (anim) { cancelAnimationFrame(anim.raf); anim = null; document.getElementById('btnPlay').textContent = 'Simular percurso'; desenha(); } }
+  function desenhaAnimacao(dist) {
+    // percorre a sequência pela distância (no ar e riscando) e desenha o que já foi riscado
+    const seq = anim.seq, ink = cssVar('--ink');
+    let resto = dist, pos = seq[0];
+    ctx.strokeStyle = ink; ctx.lineWidth = 2.4; ctx.lineCap = 'round';
+    for (let i = 1; i < seq.length; i++) {
+      const a = seq[i - 1], b = seq[i], d = Math.hypot(b[1] - a[1], b[2] - a[2]);
+      const f = d > 0 ? Math.min(1, resto / d) : 1;
+      pos = [b[0], a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f, b[3]];
+      if (b[3] === 1 && b[0] === a[0]) linha(folhaParaTela(a[1], a[2]), folhaParaTela(pos[1], pos[2]));
+      resto -= d;
+      if (resto <= 0) break;
+    }
+    const c = folhaParaTela(pos[1], pos[2]);
+    ctx.fillStyle = cssVar('--axis'); ctx.beginPath(); ctx.arc(c[0], c[1], 5, 0, 2 * Math.PI); ctx.fill();
+  }
+  document.getElementById('btnPlay').addEventListener('click', () => {
+    if (anim) { pararAnimacao(); return; }
+    const seq = sequencia();
+    if (seq.length < 2) { status('Desenhe algo antes de simular.'); return; }
+    let total = 0; for (let i = 1; i < seq.length; i++) total += Math.hypot(seq[i][1] - seq[i - 1][1], seq[i][2] - seq[i - 1][2]);
+    anim = { seq, total, t0: performance.now() };
+    document.getElementById('btnPlay').textContent = 'Parar';
+    const vel = Math.max(120, total / 8);   // mm/s na tela: termina em até ~8 s
+    const passo = now => {
+      if (!anim) return;
+      const d = (now - anim.t0) / 1000 * vel;
+      desenha(Math.min(d, anim.total));
+      if (d >= anim.total) { anim = null; document.getElementById('btnPlay').textContent = 'Simular percurso'; return; }
+      anim.raf = requestAnimationFrame(passo);
+    };
+    anim.raf = requestAnimationFrame(passo);
+  });
+
+  // ---------- Botões ----------
+  function status(t) { const s = document.getElementById('status'); s.textContent = t; clearTimeout(status.t); status.t = setTimeout(() => s.textContent = '', 4000); }
+  document.getElementById('btnUndo').addEventListener('click', () => { pararAnimacao(); tracos.pop(); exemplo = false; atualiza(); });
+  document.getElementById('btnClear').addEventListener('click', () => { pararAnimacao(); tracos = []; exemplo = false; atualiza(); });
+  document.getElementById('btnExample').addEventListener('click', () => { pararAnimacao(); carregaExemplo(); });
+  document.getElementById('tol').addEventListener('input', e => {
+    document.getElementById('tolOut').textContent = String(e.target.value).replace('.', ',') + ' mm'; atualiza();
+  });
+  document.getElementById('nInt').addEventListener('input', () => { pararAnimacao(); atualiza(); });
+  document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => {
+    fmt = b.dataset.fmt;
+    document.querySelectorAll('.tabs button').forEach(o => o.setAttribute('aria-selected', String(o === b)));
+    atualiza();
+  }));
+  document.getElementById('btnCopy').addEventListener('click', () => {
+    const ta = document.getElementById('out');
+    if (!ta.value) { status('Nada para copiar: desenhe algo primeiro.'); return; }
+    const fallback = () => { ta.focus(); ta.select(); status('Texto selecionado: use Ctrl+C para copiar.'); };
+    try {
+      navigator.clipboard.writeText(ta.value).then(() => status('Coordenadas copiadas.'), fallback);
+    } catch (e) { fallback(); }
+  });
+  // No link do Claude o arquivo passa pela confirmação do próprio Claude; aberto direto no navegador, baixa normal.
+  let downloads = null;
+  try { window.claude?.use?.('downloads').then(d => { downloads = d; }, () => {}); } catch (e) {}
+  document.getElementById('btnDownload').addEventListener('click', () => {
+    const ta = document.getElementById('out');
+    if (!ta.value) { status('Nada para baixar: desenhe algo primeiro.'); return; }
+    const nome = 'coordenadas.' + { csv: 'csv', json: 'json', py: 'txt' }[fmt];
+    if (downloads) {
+      downloads.save({ filename: nome, data: ta.value }).then(
+        () => status('Arquivo salvo: ' + nome),
+        e => status(e && e.code === 'declined' ? 'Download cancelado.' : 'Não deu para baixar aqui: use Copiar.'));
+      return;
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([ta.value], { type: 'text/plain' }));
+    a.download = nome;
+    document.body.appendChild(a); a.click(); a.remove();
+    status('Download iniciado: ' + nome);
+  });
+
+  // ---------- Exemplo: casa ----------
+  function carregaExemplo() {
+    // casa com a porta para o robô; "para cima" na tela = +x
+    const ret = (x0, x1, y0, y1) => [[x0, y0], [x0, y1], [x1, y1], [x1, y0], [x0, y0]];
+    tracos = [
+      ret(-80, 30, 70, -70),                       // paredes
+      [[30, 85], [100, 0], [30, -85]],             // telhado
+      [[-80, 15], [-20, 15], [-20, -15], [-80, -15]], // porta
+      ret(-25, 5, -30, -60),                       // janela
+      ret(-25, 5, 60, 30)                          // janela
+    ];
+    exemplo = true; atualiza();
+  }
+
+  // ---------- Início ----------
+  let salvo = null;
+  try { salvo = JSON.parse(localStorage.getItem('plotter-a3-tracos') || 'null'); } catch (e) {}
+  new ResizeObserver(redimensiona).observe(canvas);
+  if (Array.isArray(salvo) && salvo.length) { tracos = salvo; atualiza(); } else carregaExemplo();
+  window.matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', () => desenha());
+})();
+</script>
+</body>
+</html>
