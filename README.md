@@ -5,8 +5,8 @@ ESP32 e o ESP32 faz a cinemática inversa, o PID dos motores e leitura dos senso
 
 ```
 software de desenho ──TCP──> [ponte_drawing] ══ ROS 2 ══> [ponte_esp] ──TCP──> ESP32
-  (enviar_csv.py)            /plotter/para_esp            /plotter/do_esp      (firmware do Felipe)
-                                                │
+  (cliente/enviar_csv.py     /plotter/para_esp            /plotter/do_esp      (firmware do Felipe)
+   ou server.py)                                │
                                                 └──> [replay_logs] ──/joint_states──> RViz (opcional)
 ```
 
@@ -20,11 +20,7 @@ ESP32 como se fosse o desenho.
 |---|---|
 | `ros2_ws/src/plotter_ponte` | **Pacote ROS 2** (Python): as duas pontes, o replay dos logs, ESP32 falso, cliente de teste, launch, URDF do braço |
 | `Dockerfile`, `docker/` | Imagem Docker com o pacote pronto para rodar |
-| `desenho/desenho_coordenadas.html` + `servidor.py` | Software de desenho: desenha na A3 e grava `desenho/coordenadas.csv` |
-| `desenho/enviar_csv.py` | Manda um CSV para o robô (pela ponte ou direto no ESP32) e salva os logs do desenho |
-| `simulacao/plotter_interativo.m` | Simulação MATLAB: cinemática, trajetória, motores, encoder, servo |
-| `firmware/` | Testes de hardware do ESP32 (o firmware do robô é o do Felipe, `fw-scara-arm-felipe`) |
-| `microros_ws/`, `guardado/` | Plano antigo (micro-ROS no ESP32), guardado. Não é usado pela ponte |
+| `cliente/enviar_csv.py` | Manda um CSV para o robô (pela ponte ou direto no ESP32) e salva os logs do desenho |
 
 ## Os nós ROS 2 (`plotter_ponte`)
 
@@ -74,18 +70,17 @@ Deixe esse terminal aberto. Os logs mostram `drawing conectou` e `conectado ao E
 Em qualquer computador da mesma rede, só com Python 3 (não precisa de ROS nem Docker):
 
 ```bash
-python3 desenho/enviar_csv.py IP_DO_PC_DA_PONTE                  # manda desenho/coordenadas.csv
-python3 desenho/enviar_csv.py IP_DO_PC_DA_PONTE meu_desenho.csv
+python3 cliente/enviar_csv.py IP_DO_PC_DA_PONTE meu_desenho.csv
 ```
 
 Se for no mesmo PC da ponte, o IP é `127.0.0.1`. O script:
 1. lê o CSV e mostra quantos pontos e a faixa de x e y;
 2. manda o desenho (`RECEIVE_DRAWING`) e espera o ESP32 confirmar;
-3. manda desenhar (`DRAW`), espera o fim e salva os logs em `desenho/logs_AAAAMMDD_HHMMSS.csv`;
+3. manda desenhar (`DRAW`), espera o fim e salva os logs em `logs_AAAAMMDD_HHMMSS.csv`, na pasta onde você rodou o comando;
 4. encerra (`END`).
 
 CSV aceitos (pela primeira linha):
-- o do software de desenho: `traco,x_mm,y_mm,caneta,x_robo_mm,y_robo_mm`. Usa `x_robo_mm` e
+- `traco,x_mm,y_mm,caneta,x_robo_mm,y_robo_mm`. Usa `x_robo_mm` e
   `y_robo_mm` (medidos do eixo do ombro), convertidos para cm.
 - `pen,x,y` em cm, o formato do `server.py` do Felipe.
 
@@ -111,7 +106,7 @@ docker run --rm -it --net=host --ipc=host plotter_ponte esp_falso
 # terminal 2: ponte apontando para o falso
 docker run --rm -it --net=host --ipc=host plotter_ponte teste
 # terminal 3: enviar um desenho
-python3 desenho/enviar_csv.py 127.0.0.1 --forcar
+python3 cliente/enviar_csv.py 127.0.0.1 meu_desenho.csv --forcar
 ```
 
 O terminal 3 deve terminar com `fim do desenho: ... amostras de log`.
@@ -150,28 +145,10 @@ ros2 launch plotter_ponte replay.launch.py                 # opcional, outro ter
    use `--forcar`. Correção sugerida: ler direto para o buffer do desenho,
    `tcp_read_exact_wrap(sock, buf->deltas, payload_len)`, em vez de `tcp_read_exact` + `memcpy`.
 2. **Referencial das coordenadas.** O `enviar_csv.py` manda x e y em cm **medidos do eixo do ombro**
-   (`x_robo`, `y_robo` do software de desenho), que é o que a `inverse_kinematics` do firmware usa.
+   (colunas `x_robo_mm`, `y_robo_mm` do CSV), que é o que a `inverse_kinematics` do firmware usa.
    O `server.py` do Felipe só aceita 0 < x < 29,7 e 0 < y < 42, que parece ser o referencial da folha.
    Confirmar com o Felipe qual referencial o ESP32 espera antes do primeiro desenho real.
 3. **Logs só cobrem 30 s.** O buffer do `logs.c` (87000 B) guarda 3000 amostras a 100 Hz. Num desenho
    mais longo, os logs e o replay saem cortados.
 4. **Encoder.** No `felipe_temp/esp_side/src/encoder.c`, o `encoder_get_degrees` ainda é um stub
    (`return 1.33f`). Com ele, os logs e o replay mostram o braço parado.
-
-## Dados do motor (JGB37-520, informados pelo Guilherme)
-
-- 107 rpm sem carga, ~85 rpm com carga; torque com carga 1,2 kgf.cm (saída da caixa).
-- Polias 3:1: na junta, ~28 rpm (170°/s) e ~3,6 kgf.cm. O desenho pede no máximo ~22°/s.
-- **Confirmar na etiqueta a redução interna do motor.** A simulação usa 1:56 (o que dá 107 rpm);
-  ela define os pulsos do encoder (`S.caixa` na seção 1).
-
-## Simulação MATLAB
-
-1. `python3 desenho/servidor.py` (abre o desenho no navegador) e desenhe. A cada traço o desenho é
-   gravado em `desenho/coordenadas.csv`.
-2. No MATLAB: `cd simulacao`, `plotter_interativo`, forma **Desenho da tela**, **Desenhar**.
-
-Verificação: cinemática correta; A3 inteira alcançável com cotovelo q2 > 0, longe das singularidades;
-mesmas medidas no software de desenho; motor 2 sobre o elo 1 modelado certo. Com o motor novo, o
-desenho de exemplo (casa) dá 52 s e erro máximo de 0,51 mm. A inversa usa o lado do cotovelo em que
-o braço está; se ele estiver com q2 < 0, parte da folha (~3%) fica fora dos limites.

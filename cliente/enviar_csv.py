@@ -5,10 +5,9 @@ Fala o mesmo protocolo TCP do firmware do ESP32 (felipe_temp/esp_side). Pode
 mandar direto para o ESP32 ou para a ponte ROS 2 (o container plotter_ponte),
 que repassa para o ESP32 sem ele perceber. Só usa a biblioteca padrão.
 
-Uso:
-  python3 enviar_csv.py IP_DA_PONTE                     # manda desenho/coordenadas.csv
-  python3 enviar_csv.py IP_DA_PONTE meu_desenho.csv
-  python3 enviar_csv.py 127.0.0.1 --porta 13415 --sem-desenhar
+Uso: python3 enviar_csv.py IP_DA_PONTE desenho.csv
+  (outras opções: --porta 13415, --sem-desenhar, --forcar)
+Os logs do desenho são salvos no diretório atual (logs_AAAAMMDD_HHMMSS.csv).
 
 Formatos de CSV aceitos (pela primeira linha):
   - o do software de desenho: traco,x_mm,y_mm,caneta,x_robo_mm,y_robo_mm
@@ -34,8 +33,6 @@ CAMPOS_LOG = ['type', 'timestamp', 'reading_angle0', 'reading_angle1',
 # O firmware atual lê o desenho inteiro para um buffer de 1024 B (TCP_BUF_TAM em
 # tcp.c) antes de copiar para a PSRAM: acima de 113 pontos ele estoura esse buffer.
 MAX_PONTOS_FIRMWARE = 1024 // PONTO.size
-
-PASTA = os.path.dirname(os.path.abspath(__file__))
 
 
 def ler_csv(caminho):
@@ -70,7 +67,7 @@ def ler(sock, n):
 def main():
     ap = argparse.ArgumentParser(description='Envia um CSV de desenho para o robô.')
     ap.add_argument('host', help='IP do PC com a ponte ROS 2 (ou do ESP32)')
-    ap.add_argument('csv', nargs='?', default=os.path.join(PASTA, 'coordenadas.csv'))
+    ap.add_argument('csv', help='arquivo CSV do desenho')
     ap.add_argument('--porta', type=int, default=13415)
     ap.add_argument('--sem-desenhar', action='store_true', help='só envia, não manda DRAW')
     ap.add_argument('--forcar', action='store_true',
@@ -106,7 +103,7 @@ def main():
                 raise SystemExit(f'resposta inesperada ao DRAW: {cmd}')
             bruto = ler(s, tam)
             amostras = [LOG.unpack_from(bruto, i) for i in range(0, tam - LOG.size + 1, LOG.size)]
-            nome = os.path.join(PASTA, time.strftime('logs_%Y%m%d_%H%M%S.csv'))
+            nome = os.path.join(os.getcwd(), time.strftime('logs_%Y%m%d_%H%M%S.csv'))
             with open(nome, 'w', newline='') as f:
                 w = csv.writer(f)
                 w.writerow(CAMPOS_LOG)
