@@ -1,0 +1,20 @@
+<?xml version="1.0"?>
+<package format="3">
+  <name>plotter_ponte</name>
+  <version>0.1.0</version>
+  <description>Ponte ROS 2 transparente entre o drawing (TCP) e o ESP32 (TCP)</description>
+  <maintainer email="bruno@todo.todo">Bruno</maintainer>
+  <license>MIT</license>
+
+  <exec_depend>rclpy</exec_depend>
+  <exec_depend>std_msgs</exec_depend>
+  <exec_depend>sensor_msgs</exec_depend>
+  <exec_depend>robot_state_publisher</exec_depend>
+  <exec_depend>rviz2</exec_depend>
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <export>
+    <build_type>ament_python</build_type>
+  </export>
+</package>

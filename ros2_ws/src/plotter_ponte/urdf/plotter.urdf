@@ -1,0 +1,191 @@
+<?xml version="1.0"?>
+<!-- Braço plotter SCARA: gerado a partir do Plotter.step -->
+<robot name="plotter">
+  <link name="base">
+    <inertial>
+      <origin xyz="-0.04 0 0.07" rpy="0 0 0"/>
+      <mass value="3.0"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/base_base.stl" scale="1 1 1"/></geometry>
+      <material name="base"><color rgba="0.78 0.8 0.83 0.55"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/base_motor.stl" scale="1 1 1"/></geometry>
+      <material name="motor"><color rgba="0.18 0.18 0.2 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/base_aco.stl" scale="1 1 1"/></geometry>
+      <material name="aco"><color rgba="0.72 0.73 0.75 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0.19000 0.00000 -0.00600" rpy="0.00000 0.00000 0.00000"/>
+      <geometry><box size="0.80000 1.00000 0.01200"/></geometry>
+      <material name="mesa"><color rgba="0.45 0.33 0.22 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0.27850 0.00000 0.00020" rpy="0.00000 0.00000 0.00000"/>
+      <geometry><box size="0.29700 0.42000 0.00040"/></geometry>
+      <material name="papel"><color rgba="0.98 0.98 0.96 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="-0.04203 -0.01257 0.12500" rpy="0.00000 0.00000 -0.15983"/>
+      <geometry><box size="0.07898 0.00150 0.00600"/></geometry>
+      <material name="correia"><color rgba="0.05 0.05 0.05 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="-0.04203 0.01257 0.12500" rpy="0.00000 0.00000 0.15983"/>
+      <geometry><box size="0.07898 0.00150 0.00600"/></geometry>
+      <material name="correia"><color rgba="0.05 0.05 0.05 1"/></material>
+    </visual>
+  </link>
+  <link name="polia_m1">
+    <inertial>
+      <origin xyz="0 0 0.122" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/polia_m1_polia20.stl" scale="1 1 1"/></geometry>
+      <material name="polia20"><color rgba="0.86 0.87 0.89 1"/></material>
+    </visual>
+  </link>
+  <link name="elo1">
+    <inertial>
+      <origin xyz="0.12 0 0.17" rpy="0 0 0"/>
+      <mass value="0.35"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo1_elo.stl" scale="1 1 1"/></geometry>
+      <material name="elo"><color rgba="0.95 0.48 0.1 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo1_motor.stl" scale="1 1 1"/></geometry>
+      <material name="motor"><color rgba="0.18 0.18 0.2 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo1_polia60.stl" scale="1 1 1"/></geometry>
+      <material name="polia60"><color rgba="0.5 0.56 0.85 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo1_parafuso.stl" scale="1 1 1"/></geometry>
+      <material name="parafuso"><color rgba="0.28 0.28 0.3 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo1_aco.stl" scale="1 1 1"/></geometry>
+      <material name="aco"><color rgba="0.72 0.73 0.75 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0.15245 -0.01272 0.16950" rpy="0.00000 0.00000 -0.04332"/>
+      <geometry><box size="0.29372 0.00150 0.00600"/></geometry>
+      <material name="correia"><color rgba="0.05 0.05 0.05 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0.15245 0.01272 0.16950" rpy="0.00000 0.00000 0.04332"/>
+      <geometry><box size="0.29372 0.00150 0.00600"/></geometry>
+      <material name="correia"><color rgba="0.05 0.05 0.05 1"/></material>
+    </visual>
+  </link>
+  <link name="polia_m2">
+    <inertial>
+      <origin xyz="0 0 0.174" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/polia_m2_polia20.stl" scale="1 1 1"/></geometry>
+      <material name="polia20"><color rgba="0.86 0.87 0.89 1"/></material>
+    </visual>
+  </link>
+  <link name="elo2">
+    <inertial>
+      <origin xyz="0.12 0 0.15" rpy="0 0 0"/>
+      <mass value="0.12"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo2_polia60.stl" scale="1 1 1"/></geometry>
+      <material name="polia60"><color rgba="0.5 0.56 0.85 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo2_parafuso.stl" scale="1 1 1"/></geometry>
+      <material name="parafuso"><color rgba="0.28 0.28 0.3 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo2_elo.stl" scale="1 1 1"/></geometry>
+      <material name="elo"><color rgba="0.95 0.48 0.1 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo2_servo.stl" scale="1 1 1"/></geometry>
+      <material name="servo"><color rgba="0.1 0.3 0.8 1"/></material>
+    </visual>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/elo2_chifre.stl" scale="1 1 1"/></geometry>
+      <material name="chifre"><color rgba="0.95 0.95 0.95 1"/></material>
+    </visual>
+  </link>
+  <link name="caneta">
+    <inertial>
+      <origin xyz="0.2 0 0.09" rpy="0 0 0"/>
+      <mass value="0.01"/>
+      <inertia ixx="0.0001" ixy="0" ixz="0" iyy="0.0001" iyz="0" izz="0.0001"/>
+    </inertial>
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><mesh filename="package://plotter_ponte/urdf/meshes/caneta_caneta.stl" scale="1 1 1"/></geometry>
+      <material name="caneta"><color rgba="0.1 0.3 0.9 1"/></material>
+    </visual>
+  </link>
+  <joint name="ombro" type="revolute">
+    <parent link="base"/>
+    <child link="elo1"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-3.141592653589793" upper="3.141592653589793" effort="10" velocity="10"/>
+  </joint>
+  <joint name="cotovelo" type="revolute">
+    <parent link="elo1"/>
+    <child link="elo2"/>
+    <origin xyz="0.3 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.7" upper="2.7" effort="10" velocity="10"/>
+  </joint>
+  <joint name="caneta_servo" type="prismatic">
+    <parent link="elo2"/>
+    <child link="caneta"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-0.014" upper="0" effort="10" velocity="10"/>
+  </joint>
+  <joint name="polia_motor1" type="continuous">
+    <parent link="base"/>
+    <child link="polia_m1"/>
+    <origin xyz="-0.08 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1000" upper="1000" effort="10" velocity="10"/>
+  </joint>
+  <joint name="polia_motor2" type="continuous">
+    <parent link="elo1"/>
+    <child link="polia_m2"/>
+    <origin xyz="0.006 0 0" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-1000" upper="1000" effort="10" velocity="10"/>
+  </joint>
+</robot>

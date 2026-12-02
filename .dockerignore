@@ -1,0 +1,13 @@
+# Só o ros2_ws/src/plotter_ponte e o docker/ entram na imagem
+.git
+microros_ws
+guardado
+simulacao
+firmware
+desenho
+plotter_ponte
+plotter_ponte.zip
+ros2_ws/build
+ros2_ws/install
+ros2_ws/log
+**/__pycache__
