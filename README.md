@@ -49,7 +49,7 @@ Funciona em **Linux** com Docker. As pontes e o ESP32 precisam estar na mesma re
 ### 1. Gerar a imagem (uma vez)
 
 ```bash
-git clone <este repositório> plotter_ws
+git clone https://github.com/09Ghost90/ros2_Robotica.git plotter_ws
 cd plotter_ws
 docker build -t plotter_ponte .
 ```
