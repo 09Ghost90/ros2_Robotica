@@ -1,7 +1,7 @@
 # Braço plotter: SCARA 2R + ESP32 + ROS 2
 
 O robô desenha numa folha A3. O software de desenho gera um CSV, o ROS 2 leva os pontos até o
-ESP32 e o ESP32 faz a cinemática inversa, o PID dos motores e a caneta.
+ESP32 e o ESP32 faz a cinemática inversa, o PID dos motores e leitura dos sensores e atuação da caneta.
 
 ```
 software de desenho ──TCP──> [ponte_drawing] ══ ROS 2 ══> [ponte_esp] ──TCP──> ESP32
