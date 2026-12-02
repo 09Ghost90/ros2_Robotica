@@ -30,20 +30,31 @@ LOG = struct.Struct('<B7f')      # logs_data
 CAMPOS_LOG = ['type', 'timestamp', 'reading_angle0', 'reading_angle1',
               'pid_output_arm0', 'pid_output_arm1', 'cmd_angle0', 'cmd_angle1']
 
-# O firmware atual lê o desenho inteiro para um buffer de 1024 B (TCP_BUF_TAM em
-# tcp.c) antes de copiar para a PSRAM: acima de 113 pontos ele estoura esse buffer.
 MAX_PONTOS_FIRMWARE = 1024 // PONTO.size
 
+# recv: Função que recebe os dados de conexão TCP.
+
+FOLHA_X = 42.0
+FOLHA_Y = 29.7
 
 def ler_csv(caminho):
     pontos = []
     with open(caminho, newline='', encoding='utf-8') as f:
         leitor = csv.DictReader(f)
         campos = leitor.fieldnames or []
-        if 'x_robo_mm' in campos:
+
+        if {'caneta', 'x_mm', 'y_mm'} <= set(campos):
             for l in leitor:
-                pontos.append((float(l['x_robo_mm']) / 10, float(l['y_robo_mm']) / 10,
-                               1 if float(l['caneta']) > 0 else 0))
+                x = FOLHA_X / 2 - float(l['y_mm']) / 10
+                y = FOLHA_X / 2 - float(l['x_mm']) / 10
+
+                if float(l['caneta']) > 0:
+                    pen = 1
+                else:
+                    pen = 0
+
+                pontos.append((x, y, pen))
+
         elif {'pen', 'x', 'y'} <= set(campos):
             for l in leitor:
                 pontos.append((float(l['x']), float(l['y']), 1 if float(l['pen']) > 0 else 0))
@@ -53,16 +64,14 @@ def ler_csv(caminho):
         raise SystemExit('CSV vazio')
     return pontos
 
-
 def ler(sock, n):
-    dados = b''
-    while len(dados) < n:
-        b = sock.recv(n - len(dados))
-        if not b:
+    bytes = b''
+    while len(bytes) < n:
+        pedaco = sock.recv(n - len(bytes))
+        if not pedaco:
             raise ConnectionError('a conexão foi fechada')
-        dados += b
-    return dados
-
+        bytes += pedaco
+    return bytes
 
 def main():
     ap = argparse.ArgumentParser(description='Envia um CSV de desenho para o robô.')
@@ -76,8 +85,11 @@ def main():
 
     pontos = ler_csv(a.csv)
     xs, ys = [p[0] for p in pontos], [p[1] for p in pontos]
+
+    # Exibir pontos
     print(f'{len(pontos)} pontos de {a.csv}')
     print(f'  x: {min(xs):.1f} a {max(xs):.1f} cm   y: {min(ys):.1f} a {max(ys):.1f} cm')
+
     if len(pontos) > MAX_PONTOS_FIRMWARE and not a.forcar:
         raise SystemExit(
             f'O firmware atual só aguenta {MAX_PONTOS_FIRMWARE} pontos por desenho '
