@@ -1,0 +1,266 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[brazil]{babel}
+\usepackage[margin=2.1cm,top=2.2cm,bottom=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{float}
+\usepackage{listings}
+\usepackage{fancyhdr}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{azul}{HTML}{14305C}
+\definecolor{fundo}{HTML}{EDF3FF}
+\definecolor{codigo}{HTML}{F6F6F6}
+
+\newcommand{\cod}[1]{\texttt{\detokenize{#1}}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+
+\lstset{basicstyle=\ttfamily\footnotesize, backgroundcolor=\color{codigo}, frame=single,
+  rulecolor=\color{black!15}, breaklines=true, columns=fullflexible, keepspaces=true,
+  showstringspaces=false, keywordstyle=\color{azul}\bfseries, commentstyle=\color{black!55},
+  aboveskip=8pt, belowskip=8pt}
+
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\headrulewidth}{0pt}
+\fancyfoot[L]{\small\color{black!50}Plotter SCARA --- ROS 2 + ESP32}
+\fancyfoot[R]{\small\color{black!50}\thepage}
+
+\title{\color{azul}\textbf{Plotter SCARA com ROS 2 e ESP32}\\[4pt]
+  \large\normalfont\color{azul}Arquitetura, comunicação TCP e UDP e papel do ROS 2 no projeto}
+\author{Bruno Sousa Pereira}
+\date{10 de dezembro de 2026}
+
+\begin{document}
+\maketitle
+\thispagestyle{fancy}
+
+\section{O projeto}
+O plotter é um braço SCARA de duas juntas (31\,cm do ombro ao cotovelo e 15,55\,cm do cotovelo à
+caneta, transmissão por correia 3:1) que desenha numa folha A3. Um desenho chega como um CSV de
+pontos \cod{pen,x,y} em centímetros, e o robô percorre esses pontos abaixando e levantando a caneta.
+
+O sistema tem três partes:
+\begin{itemize}
+  \item \textbf{Cliente de desenho} (\cod{enviar_csv.py}): lê o CSV, envia os pontos, manda desenhar
+    e, no final, salva os logs do movimento.
+  \item \textbf{ROS 2 Humble em Docker}: fica entre o cliente e o robô. Repassa os comandos por
+    tópicos e mostra no RViz a pose real do braço, ao vivo.
+  \item \textbf{ESP32-S3}: recebe os pontos e faz o controle em tempo real: cinemática inversa, PID
+    dos dois motores, leitura dos encoders absolutos AS5048A e servo da caneta.
+\end{itemize}
+
+A comunicação usa \textbf{dois canais independentes}, cada um com o protocolo adequado à sua função:
+
+\begin{center}\small
+\begin{tabular}{L{2.6cm}L{6.2cm}L{6.2cm}}
+\toprule
+ & \textbf{TCP, porta 13415} & \textbf{UDP, porta 13417}\\
+\midrule
+Função & comandos, desenho e logs & estado do robô ao vivo\\
+Sentido & ida e volta & só do ESP32 para o PC\\
+Quando & durante uma sessão de desenho & sempre, a cada 100\,ms\\
+Se um pacote se perde & o TCP retransmite & é descartado; o próximo vem em 100\,ms\\
+Nós ROS 2 & \cod{ponte_drawing}, \cod{ponte_esp} & \cod{estado_robo}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\section{O papel do ROS 2}
+\begin{enumerate}
+  \item \textbf{Liga os dois lados sem que eles se conheçam.} O cliente fala TCP com a
+    \cod{ponte_drawing} como se ela fosse o ESP32, e o ESP32 fala com a \cod{ponte_esp} como se ela
+    fosse o cliente. Dá para trocar um lado sem mexer no outro.
+  \item \textbf{Deixa a comunicação visível.} Cada comando, resposta e leitura vira mensagem em um
+    tópico. Dá para acompanhar com \cod{ros2 topic echo} e gravar com \cod{ros2 bag record}.
+  \item \textbf{Mostra o robô real no RViz.} O \cod{estado_robo} publica os ângulos medidos em
+    \cod{/joint_states}, o \cod{robot_state_publisher} calcula a pose de cada elo a partir do URDF, e
+    o RViz desenha o braço.
+  \item \textbf{Facilita crescer.} Um nó novo só precisa assinar ou publicar nos tópicos que já
+    existem.
+\end{enumerate}
+
+O ROS 2 \emph{não} faz o controle em tempo real. A cinemática inversa, o PID e a leitura dos encoders
+ficam no ESP32, porque o Wi-Fi e o PC não garantem o período de 10\,ms da malha de controle.
+
+\begin{center}
+\colorbox{fundo}{\parbox{0.9\linewidth}{\centering\vspace{4pt}\color{azul}\textbf{Resumindo: o ROS 2
+conecta, registra e mostra tudo, e o ESP32 executa o movimento.}\vspace{4pt}}}
+\end{center}
+
+\section{Diagrama de blocos}
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.80\linewidth]{blocos.pdf}
+  \caption{Diagrama de blocos. Azul: nós ROS 2 (Docker). Laranja: tarefas do firmware. Cinza: cliente.
+    Seta vermelha: canal UDP. Tracejado: replay, usado no lugar do \cod{estado_robo}.}
+\end{figure}
+
+\section{Tópicos ROS 2}
+\begin{table}[H]
+\centering\footnotesize
+\begin{tabular}{L{4.1cm}L{2.6cm}L{3.7cm}L{4.5cm}}
+\toprule
+\textbf{Tópico} & \textbf{Tipo} & \textbf{Publica} $\rightarrow$ \textbf{assina} & \textbf{Conteúdo}\\
+\midrule
+\cod{/plotter/para_esp} & \cod{UInt8MultiArray} & \cod{ponte_drawing} $\rightarrow$ \cod{ponte_esp} & bytes do cliente para o ESP32\\
+\cod{/plotter/do_esp} & \cod{UInt8MultiArray} & \cod{ponte_esp} $\rightarrow$ \cod{ponte_drawing}, \cod{replay_logs} & bytes do ESP32: status e logs\\
+\cod{/joint_states} & \cod{JointState} & \cod{estado_robo} $\rightarrow$ \cod{robot_state_publisher} & juntas medidas, em rad; duty dos motores, em \%\\
+\cod{/plotter/juntas_alvo} & \cod{JointState} & \cod{estado_robo} & ângulos que o controle persegue, em rad\\
+\cod{/plotter/caneta} & \cod{PointStamped} & \cod{estado_robo} & posição da ponta da caneta, em m\\
+\cod{/plotter/caneta_estado} & \cod{Int8} & \cod{estado_robo} & $-1$ não comandada, 0 levantada, 1 no papel\\
+\cod{/plotter/motores_ligados} & \cod{Bool} & \cod{estado_robo} & motores ligados\\
+\cod{/plotter/sensores_ok} & \cod{Bool} & \cod{estado_robo} & encoders respondendo\\
+\cod{/tf} & \cod{TFMessage} & \cod{robot_state_publisher} $\rightarrow$ RViz2 & pose de cada elo do braço\\
+\bottomrule
+\end{tabular}
+\caption{Tópicos do sistema. Os dois tópicos de bytes usam QoS \emph{reliable} com \emph{keep all},
+para nenhum pedaço se perder nem sair de ordem.}
+\end{table}
+
+\section{O canal TCP: comandos e desenho}
+O TCP cria uma conexão e entrega os bytes completos e em ordem. É o que um desenho exige: um ponto
+perdido mudaria o traço. O TCP, porém, entrega um \emph{fluxo de bytes}, sem separar as mensagens. Por
+isso o protocolo do projeto começa cada mensagem com um cabeçalho de 8 bytes, \cod{<Ii}: o comando e o
+tamanho dos dados que vêm depois.
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{clL{9.6cm}}
+\toprule
+\textbf{Código} & \textbf{Comando} & \textbf{Uso}\\
+\midrule
+1 & \cod{DRAW} & manda executar o desenho recebido\\
+2 & \cod{MOVE} & leva a caneta, levantada, até um ponto\\
+3 & \cod{RECEIVE_DRAWING} & envia os pontos (9 bytes cada: \cod{x}, \cod{y} e \cod{pen})\\
+4 & \cod{END} & encerra a sessão; o ESP32 solta os motores\\
+5 & \cod{PID_PARAMS} & envia kp, ki e kd das duas juntas\\
+7 & \cod{LOG_END} & resposta ao fim do desenho, com os logs de 100\,Hz (29 bytes por amostra)\\
+8 & \cod{PING} & testa se o firmware responde\\
+\bottomrule
+\end{tabular}
+\caption{Principais comandos do protocolo TCP. Nas respostas de status, o campo de tamanho traz 0
+(sucesso) ou $-1$ (recusado ou com falha).}
+\end{table}
+
+No cliente, o envio do desenho é o cabeçalho seguido dos pontos:
+\begin{lstlisting}[language=Python]
+HEADER = struct.Struct('<Ii')    # comando + tamanho
+PONTO  = struct.Struct('<ffB')   # x, y, caneta
+
+dados = b''.join(PONTO.pack(x, y, pen) for x, y, pen in pontos)
+s = socket.create_connection((a.host, a.porta), timeout=10)
+s.sendall(HEADER.pack(RECEIVE_DRAWING, len(dados)) + dados)
+cmd, status = HEADER.unpack(ler(s, HEADER.size))
+\end{lstlisting}
+
+A \cod{ponte_drawing} é o servidor. Ela aceita o cliente e publica no tópico tudo o que chega, sem
+interpretar:
+\begin{lstlisting}[language=Python]
+self.conn, addr = s.accept()
+while (b := self.conn.recv(4096)):
+    self.pub.publish(UInt8MultiArray(data=array.array('B', b)))
+\end{lstlisting}
+
+A \cod{ponte_esp} faz o caminho contrário: assina o tópico e escreve no socket do ESP32. A conexão só é
+aberta quando chega o primeiro comando:
+\begin{lstlisting}[language=Python]
+def para_esp(self, m):
+    with self.lock:
+        if self.sock is None:
+            self.sock = socket.create_connection((self.ip, self.porta), timeout=5)
+            self.sock.settimeout(None)
+            threading.Thread(target=self.leitor, args=(self.sock,), daemon=True).start()
+        self.sock.sendall(bytes(m.data))
+\end{lstlisting}
+
+\section{O canal UDP: estado ao vivo}
+O UDP não tem conexão, confirmação nem retransmissão: cada envio é um \emph{datagrama} independente.
+Para mostrar a pose ao vivo isso é uma vantagem. Uma posição atrasada não serve mais, e uma perdida é
+substituída pela seguinte em 100\,ms. Além disso, o envio não espera o PC: se o ROS 2 cair, o controle
+do robô não é afetado.
+
+O firmware envia o pacote em uma tarefa própria, no núcleo 0 e com prioridade abaixo da do controle,
+que roda no núcleo 1:
+\begin{lstlisting}[language=C]
+vTaskDelayUntil(&wake, pdMS_TO_TICKS(ROS_STREAM_PERIOD_MS));   // 100 ms
+robot_get_debug(&tgt, &cur, &duty);
+...
+sendto(sock, &pkt, sizeof(pkt), 0, (struct sockaddr*)&dest, sizeof(dest));
+\end{lstlisting}
+
+\begin{table}[H]
+\centering\small
+\begin{tabular}{lclL{7.6cm}}
+\toprule
+\textbf{Campo} & \textbf{Bytes} & \textbf{Formato} & \textbf{Conteúdo}\\
+\midrule
+\cod{magic} & 4 & \cod{4s} & \cod{SCR1}: identifica o formato do pacote\\
+\cod{seq} & 4 & \cod{I} & contador; um salto indica pacote perdido\\
+\cod{t_ms} & 4 & \cod{I} & tempo desde que o ESP32 ligou, em ms\\
+\cod{q_meas} & 8 & \cod{2f} & ombro e cotovelo medidos, em rad\\
+\cod{q_tgt} & 8 & \cod{2f} & ombro e cotovelo alvo, em rad\\
+\cod{duty} & 8 & \cod{2f} & potência aplicada em cada motor, em \%\\
+\cod{pen_xy} & 8 & \cod{2f} & caneta na folha, em cm\\
+\cod{pen_base} & 8 & \cod{2f} & caneta a partir do eixo do ombro, em cm\\
+\cod{pen} & 1 & \cod{b} & $-1$ não comandada, 0 levantada, 1 no papel\\
+\cod{flags} & 1 & \cod{B} & bit 0: motores ligados; bit 1: sensores OK\\
+\bottomrule
+\end{tabular}
+\caption{Pacote UDP de estado: 54 bytes, \cod{<4sII10fbB}, little-endian.}
+\end{table}
+
+No PC, o \cod{estado_robo} abre a porta, confere o tamanho e o \cod{magic} e publica os tópicos:
+\begin{lstlisting}[language=Python]
+self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+self.sock.bind(('0.0.0.0', self.porta))
+...
+dado, origem = self.sock.recvfrom(256)
+e = decodificar_estado(dado)      # None se o pacote for invalido
+if e is None:
+    continue
+self.publicar(e)
+\end{lstlisting}
+
+\section{Máquina de estados de uma sessão de desenho}
+Do ponto de vista da ponte: ela espera o cliente, repassa o desenho, espera o fim do movimento e volta
+ao repouso. O canal UDP não aparece aqui porque funciona o tempo todo, com ou sem desenho.
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.88\linewidth]{estados.pdf}
+  \caption{Máquina de estados de uma sessão de desenho.}
+\end{figure}
+
+\section{Modelo no RViz e coordenadas}
+O firmware usa \textbf{x} como a profundidade, de 0 (borda perto do robô) a 29,7\,cm, e \textbf{y} de
+lado a lado, de 0 (borda esquerda, olhando do robô para a folha) a 42\,cm. O CSV deve usar essas
+coordenadas. A borda da folha fica a 15,3\,cm do eixo do ombro.
+
+O \cod{plotter.urdf} usa as mesmas medidas do \cod{geometry.h} do firmware. Se uma delas mudar, os dois
+arquivos precisam mudar juntos; o comprimento até a caneta (15,55\,cm) ainda é provisório no firmware.
+
+\section{Como executar}
+\begin{lstlisting}[language=bash]
+make ponte IP_ESP=192.168.0.2                  # terminal 1: ponte TCP
+make ao_vivo                                   # terminal 2: RViz com o estado UDP
+make enviar PC=127.0.0.1 CSV=desenhos/casa.csv # terminal 3: envia e desenha
+\end{lstlisting}
+O \cod{ao_vivo} e o \cod{replay} não devem rodar juntos, porque os dois publicam em \cod{/joint_states}.
+
+\section{Limitações conhecidas}
+\begin{itemize}
+  \item Fechar o cliente no meio do desenho não para o robô, porque a \cod{ponte_esp} mantém a conexão
+    com o ESP32. Para parar, é preciso encerrar a ponte ou cortar a fonte dos motores.
+  \item Se o ESP32 estiver fora da rede quando chegar o primeiro comando, a \cod{ponte_esp} encerra com
+    erro e a ponte precisa ser reiniciada.
+  \item Os ganhos do PID voltam aos valores fracos do boot a cada reinício do ESP32 e precisam ser
+    reenviados.
+  \item O IP do PC fica gravado no firmware (\cod{ROS_STREAM_IP}). Se ele mudar, o estado ao vivo deixa
+    de chegar.
+\end{itemize}
+\end{document}

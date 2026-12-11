@@ -1,0 +1,11 @@
+digraph G { graph [fontname="Helvetica",compound=true,nodesep=0.45,ranksep=0.55,fontsize=13]; node [shape=box,style="filled",fontname="Helvetica",fontsize=12,margin="0.15,0.09"]; edge [fontname="Helvetica",fontsize=10.5,color="#333333"];
+ subgraph cluster_pc { label="Cliente de desenho"; color="#999999"; bgcolor="#f7f7f7"; node [fillcolor="#eeeeee",color="#888888"]; csv [label="desenho.csv\npen,x,y em cm",shape=cylinder]; cli [label="enviar_csv.py\n(cliente TCP)"]; csv->cli; }
+ subgraph cluster_ros { label="ROS 2 Humble (Docker)"; color="#2f6fd0"; penwidth=1.6; bgcolor="#f3f7ff"; node [fillcolor="#dfebff",color="#2f6fd0"];
+  pd [label="ponte_drawing\nservidor TCP :13415"]; pe [label="ponte_esp\ncliente TCP"]; er [label="estado_robo\nescuta UDP :13417"]; rp [label="replay_logs\n(opcional, no lugar\ndo estado_robo)",style="filled,dashed"]; rsp [label="robot_state_publisher\n(URDF)"]; rv [label="RViz2"];
+  pd->pe [label=" /plotter/para_esp "]; pe->pd [label=" /plotter/do_esp "]; pe->rp [label=" /plotter/do_esp ",style=dashed]; er->rsp [label=" /joint_states "]; rp->rsp [label=" /joint_states ",style=dashed]; rsp->rv [label=" /tf "]; }
+ subgraph cluster_esp { label="ESP32-S3 (firmware)"; color="#d08a2f"; penwidth=1.6; bgcolor="#fff9f0"; node [fillcolor="#ffeed6",color="#d08a2f"];
+  mt [label="main_task\nservidor TCP :13415"]; ct [label="control_task (10 ms)\nPID + AS5048A"]; st [label="ros_stream_task\n100 ms"]; mt->ct [label=" alvos "]; ct->st [label=" estado "]; ct->mt [label=" logs "]; }
+ cli->pd [dir=both,label=" TCP (rede ou localhost) ",color="#444444",penwidth=1.5];
+ pe->mt [dir=both,label=" TCP (Wi-Fi): comandos,\l status e logs\l",penwidth=1.5];
+ st->er [label=" UDP (Wi-Fi): estado,\l 54 B a cada 100 ms\l",color="#b5482a",penwidth=1.8,constraint=false];
+}

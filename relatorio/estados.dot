@@ -1,0 +1,7 @@
+digraph S { graph [fontname="Helvetica",nodesep=0.5,ranksep=0.42]; node [shape=box,style="rounded,filled",fillcolor="#ecebff",color="#8a80d0",fontname="Helvetica",fontsize=12]; edge [fontname="Helvetica",fontsize=10.5,color="#333333"];
+ i [shape=circle,label="",width=0.16,style=filled,fillcolor=black,color=black]; i->O [label=" make ponte "];
+ O [label="Ocioso"]; C [label="Conectado"]; A [label="AguardaConfirmacao"]; D [label="Desenhando\n(log de 100 Hz guardado no ESP32)"]; F [label="RecebendoLogs"]; E [label="Encerrando"];
+ O->C [label=" enviar_csv.py conecta na :13415 "]; C->A [label=" RECEIVE_DRAWING + pontos;\l ponte_esp abre o TCP com o ESP32\l"];
+ A->D [label=" status 0; cliente manda DRAW "]; A->O [label=" status -1:\l desenho recusado\l"]; D->F [label=" LOG_END + logs "]; D->O [label=" DRAW, -1:\l movimento falhou\l"];
+ F->E [label=" cliente salva logs_*.csv "]; E->O [label=" END: ESP32 solta os\l motores e fecha o socket\l"];
+}

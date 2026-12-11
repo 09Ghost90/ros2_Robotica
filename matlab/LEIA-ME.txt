@@ -1,0 +1,19 @@
+SIMULAÇÃO DO BRAÇO PLOTTER (SCARA) - MATLAB / SIMULINK
+
+Abra esta pasta no MATLAB e digite o nome do script:
+
+  simular_plotter      Simula a casinha: animação 3D e gráficos. Só MATLAB, sem toolbox.
+  comparar_log_real    Mostra o desenho feito pelo robô de verdade (log do ESP32). Só MATLAB.
+  plotter_simulink     Monta e roda o modelo plotter_simulink.slx. Precisa do Simulink.
+
+Para trocar o desenho, mude a variável "forma" em simular_plotter.m ou plotter_simulink.m:
+um CSV pen,x,y (pasta dados) ou 'quadrado', 'circulo', 'casa', 'espiral', 'demo'.
+
+Todas as medidas ficam em parametros_plotter.m e são as do firmware do ESP32.
+
+SIMPLIFICAÇÕES
+- O controle é P + feedforward, não o PID do ESP32.
+- O motor é um sistema de 1ª ordem, sem zona morta, folga nem atrito. Por isso o erro
+  simulado é bem menor que o do robô real.
+- Rotação máxima e constante de tempo dos motores são estimativas.
+- A simulação usa um lado só do cotovelo; o robô troca de lado no meio do traço se precisar.

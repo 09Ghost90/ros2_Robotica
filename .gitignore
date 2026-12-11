@@ -1,0 +1,8 @@
+microros_ws/
+ros2_ws/build/
+ros2_ws/install/
+ros2_ws/log/
+__pycache__/
+logs_*.csv
+plotter_ponte.zip
+guardado/
